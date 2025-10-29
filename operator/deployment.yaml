@@ -62,8 +62,8 @@ spec:
       serviceAccountName: ml-pipeline-operator
       containers:
       - name: operator
-        image: k3d-local-reg-for-ml:5000/ml-pipeline-operator:latest
-        imagePullPolicy: Always
+        image: localhost:5001/ml-pipeline-operator:latest
+        imagePullPolicy: IfNotPresent
         env:
         - name: MINIO_ENDPOINT
           value: "my-minio.minio.svc.cluster.local:9000"

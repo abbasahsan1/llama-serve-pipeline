@@ -74,8 +74,8 @@ spec:
       - name: model-name
     
     container:
-      image: k3d-local-reg-for-ml:5000/ml-pipeline-fetch:latest
-      imagePullPolicy: Always
+      image: localhost:5001/ml-pipeline-fetch:latest
+      imagePullPolicy: IfNotPresent
       command: [python, /app/fetch.py]
       args:
       - --model-url={{inputs.parameters.model-url}}
@@ -103,8 +103,8 @@ spec:
       - name: model-type
     
     container:
-      image: k3d-local-reg-for-ml:5000/ml-pipeline-format:latest
-      imagePullPolicy: Always
+      image: localhost:5001/ml-pipeline-format:latest
+      imagePullPolicy: IfNotPresent
       command: [python, /app/format.py]
       args:
       - --model-name={{inputs.parameters.model-name}}
@@ -130,8 +130,8 @@ spec:
       - name: quantization
     
     container:
-      image: k3d-local-reg-for-ml:5000/ml-pipeline-quantize:latest
-      imagePullPolicy: Always
+      image: localhost:5001/ml-pipeline-quantize:latest
+      imagePullPolicy: IfNotPresent
       command: [python, /app/quantize.py]
       args:
       - --model-name={{inputs.parameters.model-name}}
@@ -160,8 +160,8 @@ spec:
       - name: quantization
     
     container:
-      image: k3d-local-reg-for-ml:5000/ml-pipeline-benchmark:latest
-      imagePullPolicy: Always
+      image: localhost:5001/ml-pipeline-benchmark:latest
+      imagePullPolicy: IfNotPresent
       command: [python, /app/benchmark.py]
       args:
       - --model-name={{inputs.parameters.model-name}}
