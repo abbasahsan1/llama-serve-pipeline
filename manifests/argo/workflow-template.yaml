@@ -1,0 +1,184 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: model-processing-pipeline
+  namespace: argo
+spec:
+  entrypoint: model-pipeline
+  
+  arguments:
+    parameters:
+    - name: model-url
+      value: ""
+    - name: model-name
+      value: ""
+    - name: quantization
+      value: "Q4_1"
+    - name: model-type
+      value: "llama"
+  
+  # Service account with permissions to access MinIO and PostgreSQL
+  serviceAccountName: argo-workflow
+  
+  templates:
+  # Main pipeline orchestration
+  - name: model-pipeline
+    steps:
+    - - name: fetch
+        template: fetch-model
+        arguments:
+          parameters:
+          - name: model-url
+            value: "{{workflow.parameters.model-url}}"
+          - name: model-name
+            value: "{{workflow.parameters.model-name}}"
+    
+    - - name: format
+        template: format-model
+        arguments:
+          parameters:
+          - name: model-name
+            value: "{{workflow.parameters.model-name}}"
+          - name: input-path
+            value: "{{steps.fetch.outputs.parameters.minio-path}}"
+          - name: model-type
+            value: "{{workflow.parameters.model-type}}"
+    
+    - - name: quantize
+        template: quantize-model
+        arguments:
+          parameters:
+          - name: model-name
+            value: "{{workflow.parameters.model-name}}"
+          - name: input-path
+            value: "{{steps.format.outputs.parameters.output-path}}"
+          - name: quantization
+            value: "{{workflow.parameters.quantization}}"
+    
+    - - name: benchmark
+        template: benchmark-model
+        arguments:
+          parameters:
+          - name: model-name
+            value: "{{workflow.parameters.model-name}}"
+          - name: model-path
+            value: "{{steps.quantize.outputs.parameters.output-path}}"
+          - name: quantization
+            value: "{{workflow.parameters.quantization}}"
+  
+  # Step 1: Fetch model
+  - name: fetch-model
+    inputs:
+      parameters:
+      - name: model-url
+      - name: model-name
+    
+    container:
+      image: k3d-local-reg-for-ml:5000/ml-pipeline-fetch:latest
+      imagePullPolicy: Always
+      command: [python, /app/fetch.py]
+      args:
+      - --model-url={{inputs.parameters.model-url}}
+      - --model-name={{inputs.parameters.model-name}}
+      - --minio-endpoint=minio.default.svc.cluster.local:9000
+      - --minio-access-key=minioadmin
+      - --minio-secret-key=minioadmin
+      - --bucket=models
+    
+    outputs:
+      parameters:
+      - name: minio-path
+        valueFrom:
+          path: /tmp/minio_path.txt
+      - name: filename
+        valueFrom:
+          path: /tmp/filename.txt
+  
+  # Step 2: Format model
+  - name: format-model
+    inputs:
+      parameters:
+      - name: model-name
+      - name: input-path
+      - name: model-type
+    
+    container:
+      image: k3d-local-reg-for-ml:5000/ml-pipeline-format:latest
+      imagePullPolicy: Always
+      command: [python, /app/format.py]
+      args:
+      - --model-name={{inputs.parameters.model-name}}
+      - --input-path={{inputs.parameters.input-path}}
+      - --model-type={{inputs.parameters.model-type}}
+      - --minio-endpoint=minio.default.svc.cluster.local:9000
+      - --minio-access-key=minioadmin
+      - --minio-secret-key=minioadmin
+      - --bucket=models
+    
+    outputs:
+      parameters:
+      - name: output-path
+        valueFrom:
+          path: /tmp/output_path.txt
+  
+  # Step 3: Quantize model
+  - name: quantize-model
+    inputs:
+      parameters:
+      - name: model-name
+      - name: input-path
+      - name: quantization
+    
+    container:
+      image: k3d-local-reg-for-ml:5000/ml-pipeline-quantize:latest
+      imagePullPolicy: Always
+      command: [python, /app/quantize.py]
+      args:
+      - --model-name={{inputs.parameters.model-name}}
+      - --input-path={{inputs.parameters.input-path}}
+      - --quantization={{inputs.parameters.quantization}}
+      - --minio-endpoint=minio.default.svc.cluster.local:9000
+      - --minio-access-key=minioadmin
+      - --minio-secret-key=minioadmin
+      - --bucket=models
+    
+    outputs:
+      parameters:
+      - name: output-path
+        valueFrom:
+          path: /tmp/output_path.txt
+      - name: filename
+        valueFrom:
+          path: /tmp/filename.txt
+  
+  # Step 4: Benchmark model
+  - name: benchmark-model
+    inputs:
+      parameters:
+      - name: model-name
+      - name: model-path
+      - name: quantization
+    
+    container:
+      image: k3d-local-reg-for-ml:5000/ml-pipeline-benchmark:latest
+      imagePullPolicy: Always
+      command: [python, /app/benchmark.py]
+      args:
+      - --model-name={{inputs.parameters.model-name}}
+      - --model-path={{inputs.parameters.model-path}}
+      - --quantization={{inputs.parameters.quantization}}
+      - --minio-endpoint=minio.default.svc.cluster.local:9000
+      - --minio-access-key=minioadmin
+      - --minio-secret-key=minioadmin
+      - --bucket=models
+      - --pg-host=postgres.default.svc.cluster.local
+      - --pg-port=5432
+      - --pg-database=ml_pipeline
+      - --pg-user=postgres
+      - --pg-password=postgres
+    
+    outputs:
+      parameters:
+      - name: status
+        valueFrom:
+          path: /tmp/status.txt

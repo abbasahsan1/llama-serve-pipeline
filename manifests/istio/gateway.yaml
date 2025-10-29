@@ -1,0 +1,57 @@
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: ml-pipeline-gateway
+  namespace: default
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+  - port:
+      number: 80
+      name: http
+      protocol: HTTP
+    hosts:
+    - "*"
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: fastapi-service
+  namespace: default
+spec:
+  hosts:
+  - "*"
+  gateways:
+  - ml-pipeline-gateway
+  http:
+  # Route to FastAPI control plane
+  - match:
+    - uri:
+        prefix: /
+    route:
+    - destination:
+        host: fastapi-service.default.svc.cluster.local
+        port:
+          number: 8080
+---
+# Example: Expose a specific model serving endpoint
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: model-serving-example
+  namespace: default
+spec:
+  hosts:
+  - "model.example.com"
+  gateways:
+  - ml-pipeline-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /inference
+    route:
+    - destination:
+        host: llama-serve-llama-7b.default.svc.cluster.local
+        port:
+          number: 8000

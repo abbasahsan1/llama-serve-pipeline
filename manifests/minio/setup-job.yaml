@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-setup
+  namespace: minio
+spec:
+  ttlSecondsAfterFinished: 100
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: mc
+        image: minio/mc:latest
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -e
+          echo "Configuring MinIO..."
+          mc alias set myminio http://my-minio:9000 myaccesskey mysecretkey
+          
+          echo "Creating buckets..."
+          mc mb myminio/models --ignore-existing
+          mc mb myminio/artifacts --ignore-existing
+          
+          echo "Setting policies..."
+          mc anonymous set download myminio/models
+          mc anonymous set download myminio/artifacts
+          
+          echo "MinIO setup complete!"
+          mc ls myminio

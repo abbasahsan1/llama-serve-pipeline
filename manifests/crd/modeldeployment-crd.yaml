@@ -1,0 +1,80 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: modeldeployments.mlpipeline.example.com
+spec:
+  group: mlpipeline.example.com
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            required:
+            - modelName
+            - quantFile
+            properties:
+              modelName:
+                type: string
+                description: "Name of the model to deploy"
+              quantFile:
+                type: string
+                description: "Path to quantized GGUF file in MinIO (e.g., quantized/llama-7b/llama-7b.Q4_1.gguf)"
+              replicas:
+                type: integer
+                default: 1
+                minimum: 1
+                description: "Number of replicas for the deployment"
+              resources:
+                type: object
+                properties:
+                  cpu:
+                    type: string
+                    default: "1000m"
+                  memory:
+                    type: string
+                    default: "2Gi"
+          status:
+            type: object
+            properties:
+              phase:
+                type: string
+                description: "Current phase: Pending, Running, Failed, Succeeded"
+              message:
+                type: string
+                description: "Human-readable status message"
+              deploymentName:
+                type: string
+                description: "Name of the created Deployment"
+              serviceName:
+                type: string
+                description: "Name of the created Service"
+              endpoint:
+                type: string
+                description: "Internal endpoint to access the model"
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Model
+      type: string
+      jsonPath: .spec.modelName
+    - name: Status
+      type: string
+      jsonPath: .status.phase
+    - name: Endpoint
+      type: string
+      jsonPath: .status.endpoint
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+  scope: Namespaced
+  names:
+    plural: modeldeployments
+    singular: modeldeployment
+    kind: ModelDeployment
+    shortNames:
+    - md
